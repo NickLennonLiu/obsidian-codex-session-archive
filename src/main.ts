@@ -59,7 +59,7 @@ interface ExportStats {
 
 const DEFAULT_SETTINGS: CodexSessionArchiveSettings = {
   codexHome: '~/.codex',
-  outputFolder: '归档/Codex 会话',
+  outputFolder: 'Archive/Codex Sessions',
   includeActiveSessions: false,
   overwriteExisting: false,
   includeTools: false,
@@ -67,6 +67,7 @@ const DEFAULT_SETTINGS: CodexSessionArchiveSettings = {
   toolSummaries: true,
   classicFormat: false
 };
+const LEGACY_DEFAULT_OUTPUT_FOLDER = '\u5f52\u6863/Codex \u4f1a\u8bdd';
 
 export default class CodexSessionArchivePlugin extends Plugin {
   settings: CodexSessionArchiveSettings;
@@ -75,22 +76,22 @@ export default class CodexSessionArchivePlugin extends Plugin {
     await this.loadSettings();
 
     this.addCommand({
-      id: 'export-archived-codex-sessions',
-      name: 'Export archived Codex sessions',
+      id: 'export-archived-sessions',
+      name: 'Export archived sessions',
       callback: () => {
         void this.exportSessions({ overwrite: this.settings.overwriteExisting });
       }
     });
 
     this.addCommand({
-      id: 'rebuild-archived-codex-session-archive',
-      name: 'Rebuild archived Codex session archive',
+      id: 'rebuild-archived-sessions',
+      name: 'Rebuild archived sessions',
       callback: () => {
         void this.exportSessions({ overwrite: true });
       }
     });
 
-    this.addRibbonIcon('archive', 'Export Codex archived sessions', () => {
+    this.addRibbonIcon('archive', 'Export archived sessions', () => {
       void this.exportSessions({ overwrite: this.settings.overwriteExisting });
     });
 
@@ -98,7 +99,8 @@ export default class CodexSessionArchivePlugin extends Plugin {
   }
 
   async loadSettings(): Promise<void> {
-    this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
+    const savedData: unknown = await this.loadData();
+    this.settings = normalizeSettings(savedData);
   }
 
   async saveSettings(): Promise<void> {
@@ -145,7 +147,7 @@ class CodexSessionArchiveSettingTab extends PluginSettingTab {
     const { containerEl } = this;
     containerEl.empty();
 
-    containerEl.createEl('h2', { text: 'Codex Session Archive' });
+    new Setting(containerEl).setName('Codex Session Archive').setHeading();
 
     new Setting(containerEl)
       .setName('Codex home')
@@ -165,7 +167,7 @@ class CodexSessionArchiveSettingTab extends PluginSettingTab {
       .setDesc('Vault-relative folder where Markdown exports are written.')
       .addText((text) => {
         text
-          .setPlaceholder('归档/Codex 会话')
+          .setPlaceholder('Archive/Codex Sessions')
           .setValue(this.plugin.settings.outputFolder)
           .onChange(async (value) => {
             this.plugin.settings.outputFolder = value.trim() || DEFAULT_SETTINGS.outputFolder;
@@ -242,6 +244,25 @@ class CodexSessionArchiveSettingTab extends PluginSettingTab {
         });
       });
   }
+}
+
+function normalizeSettings(value: unknown): CodexSessionArchiveSettings {
+  if (!isRecord(value)) return { ...DEFAULT_SETTINGS };
+  const savedOutputFolder = typeof value.outputFolder === 'string' ? value.outputFolder : DEFAULT_SETTINGS.outputFolder;
+  return {
+    codexHome: typeof value.codexHome === 'string' ? value.codexHome : DEFAULT_SETTINGS.codexHome,
+    outputFolder: savedOutputFolder === LEGACY_DEFAULT_OUTPUT_FOLDER ? DEFAULT_SETTINGS.outputFolder : savedOutputFolder,
+    includeActiveSessions: typeof value.includeActiveSessions === 'boolean'
+      ? value.includeActiveSessions
+      : DEFAULT_SETTINGS.includeActiveSessions,
+    overwriteExisting: typeof value.overwriteExisting === 'boolean'
+      ? value.overwriteExisting
+      : DEFAULT_SETTINGS.overwriteExisting,
+    includeTools: typeof value.includeTools === 'boolean' ? value.includeTools : DEFAULT_SETTINGS.includeTools,
+    includeSystem: typeof value.includeSystem === 'boolean' ? value.includeSystem : DEFAULT_SETTINGS.includeSystem,
+    toolSummaries: typeof value.toolSummaries === 'boolean' ? value.toolSummaries : DEFAULT_SETTINGS.toolSummaries,
+    classicFormat: typeof value.classicFormat === 'boolean' ? value.classicFormat : DEFAULT_SETTINGS.classicFormat
+  };
 }
 
 function exportCodexSessions(options: {
@@ -790,7 +811,7 @@ function normalizeHeadingText(text: string): string {
 
 function safeFileName(value: string, maxLength = 80): string {
   const cleaned = String(value || '')
-    .replace(/[\u0000-\u001f\u007f]+/g, ' ')
+    .replace(controlCharactersRegExp(), ' ')
     .replace(/[\\/:*?"<>|#^[\]]+/g, '-')
     .replace(/\s+/g, ' ')
     .trim()
@@ -830,18 +851,22 @@ function prettyJson(value: string): string {
   if (!value) return '';
   try {
     return JSON.stringify(JSON.parse(value), null, 2);
-  } catch (_) {
+  } catch {
     return value;
   }
 }
 
 function parseMaybeJson(value: string): Record<string, unknown> {
   try {
-    const parsed = JSON.parse(value || '{}');
+    const parsed: unknown = JSON.parse(value || '{}');
     return isRecord(parsed) ? parsed : {};
-  } catch (_) {
+  } catch {
     return {};
   }
+}
+
+function controlCharactersRegExp(): RegExp {
+  return new RegExp('[\\u0000-\\u001F\\u007F]+', 'g');
 }
 
 function shortHash(value: string): string {

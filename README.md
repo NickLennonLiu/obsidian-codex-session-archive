@@ -19,13 +19,13 @@ It is built for Codex Desktop / Codex CLI local logs:
 
 ## Commands
 
-- `Codex Session Archive: Export archived Codex sessions`
-- `Codex Session Archive: Rebuild archived Codex session archive`
+- `Codex Session Archive: Export archived sessions`
+- `Codex Session Archive: Rebuild archived sessions`
 
 ## Settings
 
 - **Codex home**: defaults to `~/.codex`.
-- **Output folder**: defaults to `归档/Codex 会话` and is relative to the current vault.
+- **Output folder**: defaults to `Archive/Codex Sessions` and is relative to the current vault.
 - **Include active sessions**: also scan `~/.codex/sessions`.
 - **Overwrite existing exports**: rewrite previously exported notes.
 - **Include tool details**: include full tool call arguments and outputs.
@@ -35,6 +35,10 @@ It is built for Codex Desktop / Codex CLI local logs:
 ## Desktop only
 
 This plugin is desktop-only because it reads files outside the vault from the local Codex data directory.
+
+## Filesystem access
+
+The plugin uses Node.js filesystem access to read Codex logs from the configured Codex home directory. Output paths are constrained to the current vault.
 
 ## Manual install
 

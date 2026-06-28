@@ -1,7 +1,7 @@
 {
   "id": "codex-session-archive",
   "name": "Codex Session Archive",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "minAppVersion": "1.5.0",
   "description": "Export local Codex archived sessions to Markdown notes grouped by workspace.",
   "author": "river",
