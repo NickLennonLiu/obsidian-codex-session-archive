@@ -147,7 +147,7 @@ class CodexSessionArchiveSettingTab extends PluginSettingTab {
     const { containerEl } = this;
     containerEl.empty();
 
-    new Setting(containerEl).setName('Codex Session Archive').setHeading();
+    new Setting(containerEl).setName('Session export').setHeading();
 
     new Setting(containerEl)
       .setName('Codex home')
@@ -810,8 +810,7 @@ function normalizeHeadingText(text: string): string {
 }
 
 function safeFileName(value: string, maxLength = 80): string {
-  const cleaned = String(value || '')
-    .replace(controlCharactersRegExp(), ' ')
+  const cleaned = replaceControlCharacters(String(value || ''))
     .replace(/[\\/:*?"<>|#^[\]]+/g, '-')
     .replace(/\s+/g, ' ')
     .trim()
@@ -865,8 +864,13 @@ function parseMaybeJson(value: string): Record<string, unknown> {
   }
 }
 
-function controlCharactersRegExp(): RegExp {
-  return new RegExp('[\\u0000-\\u001F\\u007F]+', 'g');
+function replaceControlCharacters(value: string): string {
+  let result = '';
+  for (let index = 0; index < value.length; index += 1) {
+    const codePoint = value.charCodeAt(index);
+    result += codePoint < 32 || codePoint === 127 ? ' ' : value[index];
+  }
+  return result;
 }
 
 function shortHash(value: string): string {
