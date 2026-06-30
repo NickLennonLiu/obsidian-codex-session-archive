@@ -1,6 +1,6 @@
 {
   "name": "obsidian-codex-session-archive",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Export local Codex archived sessions into an Obsidian vault.",
   "main": "main.js",
   "type": "module",

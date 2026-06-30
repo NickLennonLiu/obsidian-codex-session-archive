@@ -536,7 +536,7 @@ function renderCodexMarkdown(file: string, options: {
       } else if (chunk.role === 'assistant') {
         lines.push(chunk.text.trimEnd());
       } else if (options.includeSystem) {
-        lines.push(`<details><summary>${roleLabel(chunk.role)}</summary>`, '', fenced(chunk.text, 'text'), '', '</details>');
+        lines.push(renderCallout(roleLabel(chunk.role), fenced(chunk.text, 'text'), 'info'));
       }
       lines.push('');
       continue;
@@ -558,7 +558,7 @@ function renderCodexMarkdown(file: string, options: {
     }
 
     if (chunk.kind === 'tool_output' && options.includeTools) {
-      lines.push('<details><summary>Tool output</summary>', '', fenced(chunk.text, 'text'), '', '</details>', '');
+      lines.push(renderCallout('Tool output', fenced(chunk.text, 'text'), 'example'), '');
     }
   }
 
@@ -732,31 +732,26 @@ function renderToolCallSummary(calls: SessionChunk[]): string {
 
   const commandCalls = calls.filter((call) => call.name === 'exec_command');
   if (commandCalls.length === calls.length && commandCalls.length > 0) {
-    const lines = [`<details><summary>Ran ${commandCalls.length} command${commandCalls.length === 1 ? '' : 's'}</summary>`, ''];
-    for (const call of commandCalls) {
+    const entries: string[] = [];
+    for (let index = 0; index < commandCalls.length; index += 1) {
+      const call = commandCalls[index];
       const args = parseMaybeJson(call.text);
-      lines.push(renderCommandBullet(stringProp(args, 'cmd') || call.text || ''));
+      entries.push(renderCommandEntry(stringProp(args, 'cmd') || call.text || '', index + 1, commandCalls.length));
     }
-    lines.push('', '</details>');
-    return lines.join('\n');
+    return renderCallout(
+      `Ran ${commandCalls.length} command${commandCalls.length === 1 ? '' : 's'}`,
+      entries.join('\n\n'),
+      'example'
+    );
   }
 
   return '';
 }
 
-function renderCommandBullet(cmd: string): string {
+function renderCommandEntry(cmd: string, index: number, total: number): string {
   const text = cmd.trim();
-  if (text.length <= 300 && !text.includes('\n')) {
-    return `- Ran \`${escapeInlineCode(text)}\``;
-  }
-  return [
-    '- Ran:',
-    '',
-    fenced(text, 'bash')
-      .split('\n')
-      .map((line) => `  ${line}`)
-      .join('\n')
-  ].join('\n');
+  const label = total === 1 ? '**Command**' : `**Command ${index}**`;
+  return [label, '', fenced(text, 'bash')].join('\n');
 }
 
 function summarizePatchCalls(calls: SessionChunk[]): string | null {
@@ -780,13 +775,19 @@ function summarizePatchCalls(calls: SessionChunk[]): string | null {
   if (updated.length) parts.push(`edited ${updated.length} file${updated.length === 1 ? '' : 's'}`);
   if (deleted.length) parts.push(`deleted ${deleted.length} file${deleted.length === 1 ? '' : 's'}`);
 
-  const lines = [`<details><summary>${parts.join(', ')}</summary>`, ''];
+  const lines: string[] = [];
   for (const item of files) {
     const verb = item.action === 'Add' ? 'Wrote' : item.action === 'Update' ? 'Edited' : 'Deleted';
     lines.push(`- ${verb} \`${escapeInlineCode(item.file)}\``);
   }
-  lines.push('', '</details>');
-  return lines.join('\n');
+  return renderCallout(parts.join(', '), lines.join('\n'), 'example');
+}
+
+function renderCallout(title: string, body: string, type: string): string {
+  const cleanTitle = title.replace(/\r?\n/g, ' ').trim() || 'Details';
+  const cleanType = type.replace(/[^a-zA-Z0-9_-]/g, '') || 'info';
+  const bodyLines = body.trimEnd().split(/\r?\n/);
+  return [`> [!${cleanType}]- ${cleanTitle}`, ...bodyLines.map((line) => (line ? `> ${line}` : '>'))].join('\n');
 }
 
 function firstMarkdownHeading(markdown: string): string {
